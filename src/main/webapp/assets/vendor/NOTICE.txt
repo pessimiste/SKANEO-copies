@@ -1,0 +1,4 @@
+jsQR 1.4.0
+Repository: https://github.com/cozmo/jsQR
+License: Apache-2.0 (see jsQR-LICENSE.txt)
+Distribution: https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz
