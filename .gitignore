@@ -3,3 +3,4 @@ bin/
 *.class
 .metadata/
 src/main/webapp/WEB-INF/db.properties
+test/images/*

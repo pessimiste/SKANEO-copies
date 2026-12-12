@@ -33,7 +33,7 @@ public class TestAnalyseurCopie {
 
         // 2) Lire toutes les images du dossier
         LecteurQr lecteur = new LecteurQr();
-        File[] fichiers = dossier.toFile().listFiles((d, nom) -> nom.matches("(?i).+\\.(png|jpg|jpeg)"));
+        File[] fichiers = dossier.toFile().listFiles((d, nom) -> nom.matches("(?i).+\\.(png|jpg|jpeg|svg)"));
         if (fichiers == null)
         {
         	return;

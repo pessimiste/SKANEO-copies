@@ -89,4 +89,45 @@ public final class OutilsImage
 		}
 		return (somme / (double) (m.length * m[0].length)) ;
 	}
+	
+	/** Réduit une matrice de gris à la largeur voulue en faisant la MOYENNE des pixels */
+	public static int[][] reduireParMoyenne(int[][] m, int largeurCible)
+	{
+        int h, l, nh, x, y, x0, x1, y0, y1, xx, yy, n ;
+        long somme ;
+        double f ;
+        h = m.length;
+        l = m[0].length;
+        if (largeurCible >= l)
+        {
+        	return m;
+        }
+
+        f = l / (double) largeurCible;          // facteur de réduction
+        nh = Math.max(1, (int) Math.round(h / f));
+        int[][] out = new int[nh][largeurCible];
+
+        for (y = 0; y < nh; y++)
+        {
+            y0 = (int) Math.floor(y * f);
+            y1 = Math.min(h, (int) Math.ceil((y + 1) * f));
+            for (x = 0; x < largeurCible; x++)
+            {
+                x0 = (int) Math.floor(x * f);
+                x1 = Math.min(l, (int) Math.ceil((x + 1) * f));
+                somme = 0;
+                n = 0;
+                for (yy = y0; yy < y1; yy++)
+                {
+                    for (xx = x0; xx < x1; xx++)
+                    {
+                        somme += m[yy][xx];
+                        n++;
+                    }
+                }
+                out[y][x] = (n == 0) ? 255 : (int) (somme / n);
+            }
+        }
+        return (out) ;
+    }
 }
