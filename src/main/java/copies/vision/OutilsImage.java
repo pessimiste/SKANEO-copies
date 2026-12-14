@@ -130,4 +130,28 @@ public final class OutilsImage
         }
         return (out) ;
     }
+	
+    /**
+     * Gris interpolé en (x, y), en coordonnées de pixel : le pixel i couvre [i ; i+1[.
+     * Renvoie NaN si le point est hors de l'image.
+     */
+    public static double echantillon(int[][] g, double x, double y)
+    {
+    	int x0, y0 ;
+        double gx, gy ;
+        gx = x - 0.5;                 // centre du pixel i = i + 0.5
+        gy = y - 0.5;
+        x0 = (int) Math.floor(gx);
+        y0 = (int) Math.floor(gy);
+        if (x0 < 0 || y0 < 0 || x0 + 1 >= g[0].length || y0 + 1 >= g.length)
+        {
+            return (Double.NaN) ;
+        }
+        double fx, fy, haut, bas ;
+        fx = gx - x0;
+        fy = gy - y0;
+        haut = g[y0][x0] * (1 - fx) + g[y0][x0 + 1] * fx;
+        bas = g[y0 + 1][x0] * (1 - fx) + g[y0 + 1][x0 + 1] * fx;
+        return (haut * (1 - fy) + bas * fy);
+    }
 }
