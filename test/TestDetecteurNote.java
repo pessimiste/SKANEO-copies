@@ -36,7 +36,7 @@ public class TestDetecteurNote {
 
         // 2) Deux cases entourées : le programme ne doit pas être sûr de lui
         Random alea = new Random(42);
-        BufferedImage deux = avecCercle(avecCercle(vierge, 5, alea), 6, alea);
+        BufferedImage deux = OutilsTest.avecCercle(OutilsTest.avecCercle(vierge, 5, alea), 6, alea);
         System.out.println();
         afficher("deux cercles (5 et 6)", detecteur.detecter(OutilsImage.versMatriceGris(deux)));
 
@@ -44,7 +44,7 @@ public class TestDetecteurNote {
         int essais = 0, juste = 0, justeFaible = 0, rate = 0, fausseFaible = 0, fausseBonne = 0;
         for (int note = 1; note <= 20; note++) {
             for (int k = 0; k < 10; k++) {
-                Detection d = detecteur.detecter(OutilsImage.versMatriceGris(avecCercle(vierge, note, alea)));
+                Detection d = detecteur.detecter(OutilsImage.versMatriceGris(OutilsTest.avecCercle(vierge, note, alea)));
                 essais++;
                 boolean correcte = d.note() != null && d.note() == note;
 
@@ -82,31 +82,5 @@ public class TestDetecteurNote {
             int barres = (int) Math.round(scores[i] * 100 / 2);      // 1 barre = 2 % d'encre
             System.out.printf("   case %2d : %5.1f %% %s%n", i + 1, scores[i] * 100, "#".repeat(barres));
         }
-    }
-
-    /** Ajoute un cercle imparfait autour d'une case : décalé, penché, de taille et de couleur variables. */
-    private static BufferedImage avecCercle(BufferedImage base, int note, Random alea) {
-        BufferedImage img = new BufferedImage(base.getWidth(), base.getHeight(), BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = img.createGraphics();
-        g.drawImage(base, 0, 0, null);
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-        double e = GabaritFeuille.PX_PAR_MM;
-        Rectangle2D.Double c = GabaritFeuille.enPixels(GabaritFeuille.caseNote(note), e);
-
-        double cx = c.getCenterX() + (alea.nextDouble() - 0.5) * 3.0 * e;   // décalage jusqu'à ±1,5 mm
-        double cy = c.getCenterY() + (alea.nextDouble() - 0.5) * 3.0 * e;
-        double rx = (5.5 + alea.nextDouble() * 1.5) * e;                    // demi-largeur de 5,5 à 7 mm
-        double ry = (4.5 + alea.nextDouble() * 1.5) * e;                    // demi-hauteur de 4,5 à 6 mm
-        double angle = Math.toRadians((alea.nextDouble() - 0.5) * 40);      // penché de ±20°
-        float epaisseur = (float) ((0.4 + alea.nextDouble() * 0.6) * e);    // trait de 0,4 à 1 mm
-
-        Color[] stylos = { new Color(20, 20, 20), new Color(25, 40, 150), new Color(190, 30, 30) };
-        g.setColor(stylos[alea.nextInt(stylos.length)]);
-        g.setStroke(new BasicStroke(epaisseur));
-        g.rotate(angle, cx, cy);
-        g.draw(new Ellipse2D.Double(cx - rx, cy - ry, 2 * rx, 2 * ry));
-        g.dispose();
-        return img;
     }
 }
