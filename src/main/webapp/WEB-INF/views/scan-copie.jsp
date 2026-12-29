@@ -27,7 +27,6 @@
         </div>
         <p>Cadrez la page entière avec les quatre repères, le QR code et la grille de notes.</p>
         <div class="actions">
-            <!-- Référence attendue par le script caméra existant. -->
             <input type="hidden" id="capture">
             <button id="reset" type="button" hidden>Recommencer</button>
             <button id="upload" type="button">

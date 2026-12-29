@@ -6,7 +6,7 @@
     const photo = byId('photo');
     const file = byId('file');
     const initialMessage = byId('status').textContent;
-    let image, request;
+    let image, request, simulation = false;
 
     function message(text, error = false) {
         byId('status').textContent = text;
@@ -18,6 +18,7 @@
         document.dispatchEvent(new Event('camera:stop'));
         if (image) URL.revokeObjectURL(photo.src);
         image = null;
+        simulation = false;
         photo.removeAttribute('src');
         photo.hidden = byId('reset').hidden = true;
         byId('start').hidden = false;
@@ -29,10 +30,9 @@
     }
 
     function checkGrade() {
-        byId('save').disabled = grade.disabled || !grade.validity.valid || !token.value;
+        byId('save').disabled = simulation || grade.disabled || !grade.validity.valid || !token.value;
     }
 
-    // Les deux servlets reçoivent la même image multipart, avec jeton et note à la validation.
     function post(action, signal) {
         const body = action === 'valider' ? new FormData(form) : new FormData();
         body.append('image', image, image.type === 'image/png' ? 'copie.png' : 'copie.jpg');
@@ -55,13 +55,16 @@
             await photo.decode();
             if (signal.aborted) return;
             const response = await post('analyser', signal);
-            if (!response.ok) throw new Error();
             const result = await response.json();
             if (signal.aborted) return;
+            if (!response.ok) {
+                return message(result.message || 'L’analyse a échoué. Réessayez.', true);
+            }
+            simulation = result.simule === true;
             const labels = { BONNE: 'Bonne', FAIBLE: 'Faible', ECHEC: 'Échec' };
-            byId('confidence').textContent = labels[result.confiance] || 'Inconnue';
+            byId('confidence').textContent = simulation ? 'Simulation' : labels[result.confiance] || 'Inconnue';
             token.value = typeof result.jeton === 'string' ? result.jeton.trim() : '';
-            if (!token.value) return message('QR illisible. Reprenez la photo.', true);
+            if (!token.value) return message(result.message || 'QR illisible. Reprenez la photo.', true);
             grade.disabled = false;
             grade.value = Number.isInteger(result.note) ? result.note : '';
             checkGrade();
