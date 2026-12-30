@@ -2,6 +2,7 @@ build/
 bin/
 *.class
 .metadata/
+database.xml
 src/main/webapp/WEB-INF/db.properties
 test/images/*
 test/sortie/*

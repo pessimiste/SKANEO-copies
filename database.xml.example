@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<database>
+    <ip>127.0.0.1</ip>
+    <username>UTILISATEUR_MYSQL</username>
+    <password>MOT_DE_PASSE_MYSQL</password>
+</database>
