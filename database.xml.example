@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <database>
-    <ip>127.0.0.1</ip>
+    <driver>com.mysql.cj.jdbc.Driver</driver>
+    <url>jdbc:mysql://127.0.0.1:3306/universitaire_db?sslMode=REQUIRED</url>
     <username>UTILISATEUR_MYSQL</username>
     <password>MOT_DE_PASSE_MYSQL</password>
 </database>

@@ -1,8 +1,6 @@
 package copies.dao;
 
 import java.io.IOException;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -28,34 +26,26 @@ public final class ConnexionBd {
             fabrique.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
             Element base = fabrique.newDocumentBuilder().parse(fichier.toFile()).getDocumentElement();
 
-            String ip = valeur(base, "ip");
+            String pilote = valeur(base, "driver");
+            String url = valeur(base, "url");
             String utilisateur = valeur(base, "username");
             String motDePasse = valeur(base, "password");
-            URI serveur = new URI("mysql", null, ip, 3306, "/universitaire_db", "sslMode=REQUIRED", null);
 
-            Class.forName("com.mysql.cj.jdbc.Driver");
-            return DriverManager.getConnection("jdbc:" + serveur, utilisateur, motDePasse);
+            Class.forName(pilote);
+            return DriverManager.getConnection(url, utilisateur, motDePasse);
         } catch (IOException | SAXException | ParserConfigurationException e) {
             throw new SQLException("Impossible de lire la configuration JDBC dans " + fichier, e);
-        } catch (URISyntaxException e) {
-            throw new SQLException("Adresse MySQL invalide dans " + fichier, e);
         } catch (ClassNotFoundException e) {
-            throw new SQLException("Pilote MySQL introuvable dans WEB-INF/lib.", e);
+            throw new SQLException("Pilote JDBC introuvable. Vérifiez la balise <driver> et WEB-INF/lib.", e);
         }
     }
 
     private static Path fichierConfiguration() {
-        String tomcat = System.getProperty("catalina.base");
-        if (tomcat != null) {
-            Path prive = Path.of(tomcat, "conf", "SKANEO-copies", "database.xml");
-            if (Files.isRegularFile(prive)) {
-                return prive;
-            }
-        }
         String chemin = System.getProperty("skaneo.database.config");
         if (chemin != null && !chemin.isBlank()) {
             return Path.of(chemin).toAbsolutePath();
         }
+        String tomcat = System.getProperty("catalina.base");
         if (tomcat != null) {
             Path fichier = Path.of(tomcat, "conf", "database.xml");
             if (Files.isRegularFile(fichier)) {

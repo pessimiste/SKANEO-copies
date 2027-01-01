@@ -74,13 +74,43 @@ La réponse de réussite contient `copieId`, `noteId`, `note`,
 un `message` que l’interface affiche.
 
 Le connecteur MySQL est fourni dans `WEB-INF/lib`. `ConnexionBd` lit les
-trois champs `ip`, `username` et `password` du fichier privé `database.xml`.
-Le port 3306, la base `universitaire_db` et `sslMode=REQUIRED` sont définis
-dans Java. En production, placer le fichier dans
-`$CATALINA_BASE/conf/SKANEO-copies/database.xml`.
+quatre champs `driver`, `url`, `username` et `password` de `database.xml`,
+au même format que `com.data.ConnexionDB` dans SKANEO. Les deux applications
+peuvent utiliser le même fichier externe, hors du dossier web.
+
+L’ordre de recherche est :
+
+1. Le chemin défini par `-Dskaneo.database.config=/chemin/database.xml`.
+2. `$CATALINA_BASE/conf/database.xml`.
+3. `database.xml` dans le répertoire de travail, pour le développement local.
+
+Le dossier `conf/SKANEO-copies` n’est plus utilisé. Un fichier explicitement
+désigné mais absent ou invalide provoque une erreur, sans repli vers un autre
+fichier. Le modèle `database.xml.example` contient une URL MySQL vers
+`universitaire_db` sur le port 3306 avec `sslMode=REQUIRED` ; ces paramètres
+sont désormais lus depuis l’URL et ne sont plus imposés dans Java.
+Dans une URL comportant plusieurs paramètres, écrire `&amp;` entre eux
+pour respecter la syntaxe XML.
+
+Pour convertir l’ancien format local, remplacer `<ip>HOTE</ip>` par :
+
+```xml
+<driver>com.mysql.cj.jdbc.Driver</driver>
+<url>jdbc:mysql://HOTE:3306/universitaire_db?sslMode=REQUIRED</url>
+```
+
+Conserver les champs `username` et `password`. Le fichier contenant les
+identifiants reste exclu de Git.
 
 Le compte JDBC a besoin de `SELECT` sur `copie_examen`, `examens` et
 `matieres`, de `INSERT` sur `notes` et de `UPDATE` sur `copie_examen`.
+
+Le chargement du XML se vérifie sans serveur MySQL, avec un pilote de test :
+
+```sh
+javac --release 17 -encoding UTF-8 -d build/test-config src/main/java/copies/dao/ConnexionBd.java test/TestConnexionBd.java
+java -cp build/test-config TestConnexionBd
+```
 
 Le test HTTP de l’analyse s’exécute après déploiement avec
 `python3 test/test-analyser-copie.py http://localhost:8080/SKANEO-copies`.
