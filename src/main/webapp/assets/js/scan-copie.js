@@ -6,7 +6,7 @@
     const photo = byId('photo');
     const file = byId('file');
     const initialMessage = byId('status').textContent;
-    let image, request, simulation = false;
+    let image, request, enregistrement = false;
 
     function message(text, error = false) {
         byId('status').textContent = text;
@@ -18,7 +18,6 @@
         document.dispatchEvent(new Event('camera:stop'));
         if (image) URL.revokeObjectURL(photo.src);
         image = null;
-        simulation = false;
         photo.removeAttribute('src');
         photo.hidden = byId('reset').hidden = true;
         byId('start').hidden = false;
@@ -30,16 +29,19 @@
     }
 
     function checkGrade() {
-        byId('save').disabled = simulation || grade.disabled || !grade.validity.valid || !token.value;
+        byId('save').disabled = grade.disabled || !grade.validity.valid || !token.value;
     }
 
     function post(action, signal) {
-        const body = action === 'valider' ? new FormData(form) : new FormData();
-        body.append('image', image, image.type === 'image/png' ? 'copie.png' : 'copie.jpg');
+        const body = action === 'valider' ? new URLSearchParams(new FormData(form)) : new FormData();
+        if (action === 'analyser') {
+            body.append('image', image, image.type === 'image/png' ? 'copie.png' : 'copie.jpg');
+        }
         return fetch('copies/' + action, { method: 'POST', body, signal });
     }
 
     async function analyse(blob) {
+        if (enregistrement) return;
         reset();
         if (!['image/jpeg', 'image/png'].includes(blob.type)) {
             return message('Choisissez une photo JPEG ou PNG.', true);
@@ -60,9 +62,8 @@
             if (!response.ok) {
                 return message(result.message || 'L’analyse a échoué. Réessayez.', true);
             }
-            simulation = result.simule === true;
             const labels = { BONNE: 'Bonne', FAIBLE: 'Faible', ECHEC: 'Échec' };
-            byId('confidence').textContent = simulation ? 'Simulation' : labels[result.confiance] || 'Inconnue';
+            byId('confidence').textContent = labels[result.confiance] || 'Inconnue';
             token.value = typeof result.jeton === 'string' ? result.jeton.trim() : '';
             if (!token.value) return message(result.message || 'QR illisible. Reprenez la photo.', true);
             grade.disabled = false;
@@ -76,13 +77,25 @@
 
     form.onsubmit = async event => {
         event.preventDefault();
-        if (byId('save').disabled || !form.reportValidity()) return;
-        const response = post('valider');
-        grade.disabled = byId('save').disabled = byId('upload').disabled = byId('reset').disabled = true;
+        if (enregistrement || byId('save').disabled || !form.reportValidity()) return;
+        enregistrement = true;
+        byId('save').disabled = byId('upload').disabled = byId('reset').disabled = true;
         message('Enregistrement…');
         try {
+            const response = post('valider');
+            grade.disabled = true;
             const result = await response;
-            if (!result.ok || result.redirected) throw new Error();
+            const contenu = await result.json();
+            if (!result.ok || result.redirected) {
+                message(contenu.message || 'Enregistrement non confirmé. Vérifiez avant de réessayer.', true);
+                if (result.status === 409) {
+                    byId('reset').textContent = 'Copie suivante';
+                } else {
+                    grade.disabled = false;
+                    checkGrade();
+                }
+                return;
+            }
             message('Note enregistrée. Vous pouvez passer à la copie suivante.');
             byId('reset').textContent = 'Copie suivante';
         } catch {
@@ -90,6 +103,7 @@
             grade.disabled = false;
             checkGrade();
         } finally {
+            enregistrement = false;
             byId('upload').disabled = byId('reset').disabled = false;
         }
     };

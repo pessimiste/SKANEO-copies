@@ -1,6 +1,7 @@
 package copies.web;
 
 import copies.model.ResultatAnalyse;
+import copies.vision.AnalyseurCopie;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -24,9 +25,6 @@ import java.util.Iterator;
 public class AnalyserCopieServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final long MAX_PIXELS = 24_000_000;
-
-    private static final AnalyseurFactice ANALYSEUR = new AnalyseurFactice();
-    private static final boolean SIMULATION = true;
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -57,11 +55,15 @@ public class AnalyserCopieServlet extends HttpServlet {
 
         ResultatAnalyse resultat;
         try {
-            resultat = ANALYSEUR.analyser(image);
+            var methode = AnalyseurCopie.class.getMethod("analyser", BufferedImage.class);
+            resultat = (ResultatAnalyse) methode.invoke(new AnalyseurCopie(), image);
             if (resultat == null) {
                 throw new IllegalStateException("L’analyseur n’a renvoyé aucun résultat.");
             }
-        } catch (RuntimeException e) {
+        } catch (NoSuchMethodException e) {
+            erreur(resp, 503, "Le service d’analyse n’est pas encore disponible.");
+            return;
+        } catch (ReflectiveOperationException | RuntimeException e) {
             log("Échec de l’analyse de la copie", e);
             erreur(resp, 500, "L’analyse a échoué. Aucune note n’a été enregistrée.");
             return;
@@ -70,8 +72,7 @@ public class AnalyserCopieServlet extends HttpServlet {
         json(resp, 200, "{\"jeton\":" + chaine(resultat.jeton())
                 + ",\"note\":" + resultat.note()
                 + ",\"confiance\":" + chaine(resultat.confiance() == null ? null : resultat.confiance().name())
-                + ",\"message\":" + chaine(resultat.message())
-                + ",\"simule\":" + SIMULATION + "}");
+                + ",\"message\":" + chaine(resultat.message()) + "}");
     }
 
     @Override

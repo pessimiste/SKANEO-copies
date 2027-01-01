@@ -53,15 +53,9 @@ def verifier(url, nom, attendu, corps=None, type_corps=None, methode="POST"):
         assert reponse.headers.get_content_charset() == "utf-8", nom
         assert reponse.headers["Cache-Control"] == "no-store", nom
         resultat = json.loads(reponse.read().decode("utf-8"))
-    if attendu == 200:
-        assert resultat["simule"] is True, nom
-        assert resultat["jeton"] == "DEMO-COPIE", nom
-        assert resultat["note"] == 14, nom
-        assert resultat["confiance"] == "FAIBLE", nom
-        assert "Simulation" in resultat["message"], nom
-    else:
-        assert resultat["jeton"] is None and resultat["note"] is None, nom
-        assert resultat["confiance"] == "ECHEC" and resultat["message"], nom
+    assert "simule" not in resultat, nom
+    assert resultat["jeton"] is None and resultat["note"] is None, nom
+    assert resultat["confiance"] == "ECHEC" and resultat["message"], nom
     print("OK", nom)
 
 
@@ -69,8 +63,8 @@ if __name__ == "__main__":
     contexte = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080/SKANEO-copies"
     url = contexte.rstrip("/") + "/copies/analyser"
     for nom, image, statut in [
-        ("PNG valide", png(), 200),
-        ("JPEG valide", JPEG, 200),
+        ("PNG valide, analyseur en attente", png(), 503),
+        ("JPEG valide, analyseur en attente", JPEG, 503),
         ("Champ image manquant", None, 400),
         ("Fichier vide", b"", 400),
         ("Texte déclaré image/png", b"ceci est du texte", 415),

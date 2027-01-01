@@ -1,73 +1,88 @@
-# Analyse d’une copie
+Le parcours de correction utilise deux routes. Le navigateur envoie l’image
+à `copies/analyser`, affiche le résultat et laisse l’opérateur confirmer ou
+corriger la note. La confirmation envoie le jeton et la note à `copies/valider`.
 
-La caméra du membre 1 doit transmettre l’image complète de la première page avec
-l’événement `copie:capturee` et sa propriété `detail.blob`.
-`scan-copie.js` envoie cette image à la servlet. L’import JPEG ou PNG permet
-de tester le même parcours avant la livraison de la caméra.
+La caméra du membre 1 transmet l’image complète de la première page avec
+l’événement `copie:capturee` et sa propriété `detail.blob`. L’import d’une photo
+utilise le même traitement. Les fichiers du membre 1 restent sous sa responsabilité.
 
-## Requête
+`POST /SKANEO-copies/copies/analyser` reçoit un formulaire `multipart/form-data`
+avec un champ fichier nommé `image`. Adapter le contexte au déploiement Tomcat.
+La servlet accepte JPEG et PNG, jusqu’à 10 Mio et 24 millions de pixels.
+La requête complète est limitée à 11 Mio.
 
-`POST /SKANEO-copies/copies/analyser`, en adaptant le nom du contexte Tomcat.
+La réponse JSON contient `jeton`, `note`, `confiance` et `message`.
+Le statut HTTP vaut 200 quand l’analyse renvoie un résultat. Le jeton et la
+note peuvent être `null`. Une note non détectée peut être saisie manuellement
+si le QR est lisible.
 
-Le corps utilise `multipart/form-data` avec un champ fichier nommé `image`.
-Le navigateur construit la frontière multipart lors de l’envoi de `FormData`.
-
-La servlet accepte le contenu JPEG ou PNG, jusqu’à 10 Mio et 24 millions de
-pixels. La requête complète est limitée à 11 Mio. Les dimensions sont
-vérifiées avant le décodage des pixels.
-
-## Réponse
-
-```json
-{
-  "jeton": "DEMO-COPIE",
-  "note": 14,
-  "confiance": "FAIBLE",
-  "message": "Simulation — note de test. L’analyseur de vision n’est pas encore raccordé.",
-  "simule": true
-}
-```
-
-Le statut HTTP vaut 200 si l’analyseur renvoie un résultat, y compris une
-lecture de confiance `FAIBLE` ou `ECHEC`. Le jeton et la note peuvent être
-`null` si la lecture échoue. L’interface permet alors de reprendre le scan
-ou de corriger la note lorsque le jeton est connu.
-
-| Statut HTTP | Situation |
+| Statut HTTP d’analyse | Situation |
 |---|---|
-| 400 | Image manquante, vide, endommagée ou requête multipart invalide |
-| 405 | Requête GET au lieu de POST |
-| 413 | Limite de taille ou de résolution dépassée |
-| 415 | Corps sans multipart ou format d’image non pris en charge |
-| 500 | Erreur interne de l’analyseur |
+| 400 | Image manquante, vide, endommagée ou requête illisible |
+| 405 | Méthode GET |
+| 413 | Taille ou résolution excessive |
+| 415 | Format ou type de requête non accepté |
+| 500 | Échec du traitement d’analyse |
+| 503 | Méthode d’analyse encore absente |
 
-Les erreurs renvoient un JSON contenant `jeton` et `note` à `null`,
-`confiance` à `ECHEC` et un `message` affichable. Aucune note ni image
-n’est conservée par cette servlet.
+La servlet attend la méthode publique
+`copies.vision.AnalyseurCopie.analyser(BufferedImage)` renvoyant
+un `copies.model.ResultatAnalyse`. Cette méthode est recherchée au moment
+de l’appel pour permettre la compilation pendant que le membre 1 termine
+sa classe. Une instance est créée pour chaque analyse. Lorsque la méthode
+sera disponible, la servlet l’utilisera à chaque requête.
 
-## Raccord avec la vision
+`POST /SKANEO-copies/copies/valider` reçoit les champs `jeton` et `note`,
+par formulaire URL-encodé ou multipart, jusqu’à 8 Kio. Aucune image n’est
+renvoyée à cette étape.
 
-`AnalyseurCopie` et `IAnalyseurCopie` sont encore vides au moment de ce
-raccord. La servlet appelle provisoirement
-`AnalyseurFactice.analyser(BufferedImage)`, qui renvoie toujours le même
-résultat de test, quel que soit le contenu de l’image valide.
-L’interface indique « Simulation » et désactive la validation de ce résultat.
+Le jeton attendu contient 43 caractères Base64URL. La note doit être un entier
+de 1 à 20, conformément à la grille imprimée et à l’interface. La servlet
+calcule SHA-256 sur le texte exact du jeton en UTF-8 et recherche cette
+empreinte dans `copie_examen.token_hash` avec une requête paramétrée.
 
-Quand le membre 1 aura livré `AnalyseurCopie.analyser(BufferedImage)`
-renvoyant un `copies.model.ResultatAnalyse`, remplacer le type et
-l’instanciation du champ `ANALYSEUR` dans `AnalyserCopieServlet`, puis
-passer `SIMULATION` à `false`. L’analyseur doit pouvoir servir plusieurs
-requêtes simultanées sans partager un état de traitement mutable.
+La copie est verrouillée avec `SELECT ... FOR UPDATE` jusqu’à la fin de
+la transaction. Les statuts `IMPRIMEE` et `RENDUE` sont acceptés. Le contrôle
+de remise peut ainsi être raccordé séparément par l’autre équipe.
 
-Les fichiers du membre 1 restent sous sa responsabilité.
+La note est insérée dans `notes` avec le matricule de la copie, la matière,
+le coefficient, la session et la date de l’examen retrouvés côté serveur.
+La session est limitée aux 30 caractères prévus par `notes.session_ou_type`.
+Le statut de la copie passe à `CORRIGEE` dans la même transaction. Une erreur
+annule l’insertion et la modification du statut. Les demandes concurrentes
+pour une copie sont sérialisées et une copie déjà corrigée est refusée.
 
-## Test HTTP
+Le schéma commun est conservé. Il ne contient pas de référence directe
+entre `notes.id_note` et `copie_examen.id`. La servlet renvoie ces deux
+identifiants après l’insertion. Une modification ultérieure d’une note
+depuis une copie nécessiterait un lien persistant entre ces identifiants.
 
-Après déploiement sur Tomcat, lancer le test en adaptant le port.
+| Statut HTTP de validation | Situation |
+|---|---|
+| 201 | Note enregistrée et copie corrigée |
+| 400 | Jeton ou note manquant, invalide ou répété |
+| 404 | Jeton inconnu ou remplacé lors d’une réimpression |
+| 405 | Méthode GET |
+| 409 | Copie déjà corrigée ou impression non confirmée |
+| 413 | Formulaire trop volumineux |
+| 415 | Type de requête non accepté |
+| 500 | Erreur interne |
+| 503 | Enregistrement non confirmé par MySQL |
 
-```sh
-python3 test/test-analyser-copie.py http://localhost:8080/SKANEO-copies
-```
+La réponse de réussite contient `copieId`, `noteId`, `note`,
+`statut` avec la valeur `CORRIGEE` et `message`. Les erreurs contiennent
+un `message` que l’interface affiche.
 
-Ce test utilise des images synthétiques, vérifie le mode simulé et
-les rejets HTTP. Il n’écrit aucune note en base.
+Le connecteur MySQL est fourni dans `WEB-INF/lib`. `ConnexionBd` lit les
+trois champs `ip`, `username` et `password` du fichier privé `database.xml`.
+Le port 3306, la base `universitaire_db` et `sslMode=REQUIRED` sont définis
+dans Java. En production, placer le fichier dans
+`$CATALINA_BASE/conf/SKANEO-copies/database.xml`.
+
+Le compte JDBC a besoin de `SELECT` sur `copie_examen`, `examens` et
+`matieres`, de `INSERT` sur `notes` et de `UPDATE` sur `copie_examen`.
+
+Le test HTTP de l’analyse s’exécute après déploiement avec
+`python3 test/test-analyser-copie.py http://localhost:8080/SKANEO-copies`.
+Il vérifie les rejets de fichiers et le statut 503 attendu tant que la
+méthode du membre 1 est absente.
